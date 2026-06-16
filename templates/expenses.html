@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}All Expenses — SpendWise{% endblock %}
+
+{% block extra_style %}
+<style>
+  .page-top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+  .page-top h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+  }
+  .page-top p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+  /* SUMMARY CARDS */
+  .summary-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .summary-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .summary-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .summary-card.total::before { background: var(--accent); }
+  .summary-card.count::before { background: var(--accent2); }
+  .summary-card.avg::before { background: var(--success); }
+  .summary-card .label { color: var(--muted); font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+  .summary-card .value { font-family: 'Playfair Display', serif; font-size: 1.9rem; font-weight: 700; }
+  .summary-card.total .value { color: var(--accent); }
+  .summary-card.count .value { color: var(--accent2); }
+  .summary-card.avg .value { color: var(--success); }
+
+  /* FILTERS */
+  .filter-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .filter-bar input, .filter-bar select {
+    max-width: 200px;
+    padding: 9px 14px;
+    font-size: 0.87rem;
+  }
+  .filter-bar label { text-transform: none; font-size: 0.87rem; color: var(--muted); }
+
+  /* TABLE */
+  .table-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { background: rgba(255,255,255,0.03); }
+  th {
+    text-align: left;
+    padding: 14px 20px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 16px 20px;
+    font-size: 0.92rem;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .expense-title { font-weight: 600; }
+  .expense-note { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+  .amount-cell { font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 700; color: var(--accent); }
+  .date-cell { color: var(--muted); font-size: 0.85rem; }
+  .actions { display: flex; gap: 8px; }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center;
+    padding: 70px 20px;
+    color: var(--muted);
+  }
+  .empty-state .icon { font-size: 3rem; margin-bottom: 16px; }
+  .empty-state h3 { font-family: 'Playfair Display', serif; font-size: 1.3rem; color: var(--text); margin-bottom: 8px; }
+  .empty-state p { font-size: 0.9rem; margin-bottom: 24px; }
+
+  /* DELETE CONFIRM MODAL */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    max-width: 380px;
+    width: 90%;
+    animation: popIn 0.25s ease;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.9); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .modal h3 { font-family: 'Playfair Display', serif; font-size: 1.3rem; margin-bottom: 10px; }
+  .modal p { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+  .modal-actions { display: flex; gap: 10px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-top">
+  <div>
+    <h1>All Expenses</h1>
+    <p>Hello, <strong>{{ session.user }}</strong> — here's your spending overview.</p>
+  </div>
+  <a href="/add" class="btn btn-primary">＋ Add Expense</a>
+</div>
+
+<!-- SUMMARY -->
+<div class="summary-row">
+  <div class="summary-card total">
+    <div class="label">Total Spent</div>
+    <div class="value">₹{{ "{:,.0f}".format(total) }}</div>
+  </div>
+  <div class="summary-card count">
+    <div class="label">Transactions</div>
+    <div class="value">{{ expenses|length }}</div>
+  </div>
+  <div class="summary-card avg">
+    <div class="label">Avg. Per Entry</div>
+    <div class="value">₹{{ "{:,.0f}".format(total / expenses|length if expenses else 0) }}</div>
+  </div>
+</div>
+
+<!-- FILTER BAR -->
+<div class="filter-bar">
+  <input type="text" id="searchInput" placeholder="🔍  Search expenses…" oninput="filterTable()">
+  <select id="catFilter" onchange="filterTable()">
+    <option value="">All Categories</option>
+    <option>Food</option><option>Transport</option><option>Shopping</option>
+    <option>Health</option><option>Entertainment</option><option>Utilities</option><option>Other</option>
+  </select>
+</div>
+
+<!-- TABLE -->
+{% if expenses %}
+<div class="table-wrap">
+  <table id="expenseTable">
+    <thead>
+      <tr>
+        <th>Expense</th>
+        <th>Category</th>
+        <th>Date</th>
+        <th>Amount</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% set cat_icons = {'Food':'🍜','Transport':'🚗','Shopping':'🛍','Health':'💊','Entertainment':'🎬','Utilities':'💡','Other':'📦'} %}
+      {% for e in expenses|sort(attribute='date', reverse=True) %}
+      <tr data-title="{{ e.title|lower }}" data-cat="{{ e.category }}">
+        <td>
+          <div class="expense-title">{{ e.title }}</div>
+          {% if e.note %}<div class="expense-note">{{ e.note }}</div>{% endif %}
+        </td>
+        <td>
+          <span class="badge badge-{{ e.category|lower }}">
+            {{ cat_icons.get(e.category, '📦') }} {{ e.category }}
+          </span>
+        </td>
+        <td class="date-cell">{{ e.date }}</td>
+        <td class="amount-cell">₹{{ "{:,.2f}".format(e.amount) }}</td>
+        <td>
+          <div class="actions">
+            <a href="/edit/{{ e.id }}" class="btn btn-secondary btn-sm">✏ Edit</a>
+            <button class="btn btn-danger btn-sm" onclick="openDelete({{ e.id }}, '{{ e.title }}')">🗑 Delete</button>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="table-wrap">
+  <div class="empty-state">
+    <div class="icon">💸</div>
+    <h3>No expenses yet</h3>
+    <p>Start tracking your spending by adding your first expense.</p>
+    <a href="/add" class="btn btn-primary">＋ Add Your First Expense</a>
+  </div>
+</div>
+{% endif %}
+
+<!-- DELETE MODAL -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal">
+    <h3>Delete Expense?</h3>
+    <p id="deleteMsg">This action cannot be undone.</p>
+    <div class="modal-actions">
+      <form id="deleteForm" method="POST">
+        <button type="submit" class="btn btn-danger">Yes, Delete</button>
+      </form>
+      <button class="btn btn-secondary" onclick="closeDelete()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openDelete(id, title) {
+    document.getElementById('deleteMsg').textContent = `Delete "${title}"? This cannot be undone.`;
+    document.getElementById('deleteForm').action = `/delete/${id}`;
+    document.getElementById('deleteModal').classList.add('open');
+  }
+  function closeDelete() {
+    document.getElementById('deleteModal').classList.remove('open');
+  }
+  document.getElementById('deleteModal').addEventListener('click', function(e) {
+    if (e.target === this) closeDelete();
+  });
+
+  function filterTable() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const cat = document.getElementById('catFilter').value;
+    document.querySelectorAll('#expenseTable tbody tr').forEach(row => {
+      const title = row.dataset.title || '';
+      const rowCat = row.dataset.cat || '';
+      const matchSearch = !search || title.includes(search);
+      const matchCat = !cat || rowCat === cat;
+      row.style.display = matchSearch && matchCat ? '' : 'none';
+    });
+  }
+</script>
+{% endblock %}

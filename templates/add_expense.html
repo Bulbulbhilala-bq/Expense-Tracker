@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if editing else 'Add' }} Expense — SpendWise{% endblock %}
+
+{% block extra_style %}
+<style>
+  .page-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 36px;
+  }
+  .page-header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 700;
+  }
+  .page-header .tag {
+    background: rgba(240,192,64,0.15);
+    color: var(--accent);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    border: 1px solid rgba(240,192,64,0.3);
+  }
+
+  .form-card {
+    max-width: 640px;
+    animation: fadeIn 0.35s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  .amount-wrap { position: relative; }
+  .amount-wrap .currency {
+    position: absolute;
+    left: 16px; top: 50%; transform: translateY(-50%);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 1.1rem;
+    pointer-events: none;
+  }
+  .amount-wrap input { padding-left: 36px; font-size: 1.1rem; font-weight: 600; }
+
+  .category-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .cat-option { display: none; }
+  .cat-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 10px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--muted);
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .cat-label .icon { font-size: 1.5rem; }
+  .cat-label:hover { border-color: var(--accent); color: var(--text); }
+  .cat-option:checked + .cat-label {
+    border-color: var(--accent);
+    background: rgba(240,192,64,0.1);
+    color: var(--accent);
+  }
+
+  .form-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .btn-submit { padding: 13px 32px; font-size: 1rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>{{ 'Edit Expense' if editing else 'Add Expense' }}</h1>
+  <span class="tag">{{ 'Modify' if editing else 'New Entry' }}</span>
+</div>
+
+<div class="card form-card">
+  <form method="POST">
+    <div class="form-group">
+      <label>Expense Title</label>
+      <input type="text" name="title" placeholder="e.g. Lunch at Café, Uber ride…"
+             value="{{ expense.title if expense else '' }}" required />
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Amount (₹)</label>
+        <div class="amount-wrap">
+          <span class="currency">₹</span>
+          <input type="number" name="amount" placeholder="0.00" step="0.01" min="0"
+                 value="{{ expense.amount if expense else '' }}" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" name="date"
+               value="{{ expense.date if expense else '' }}" required />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Category</label>
+      <div class="category-grid">
+        {% set cats = [('Food','🍜'),('Transport','🚗'),('Shopping','🛍'),('Health','💊'),('Entertainment','🎬'),('Utilities','💡'),('Other','📦')] %}
+        {% for cat, icon in cats %}
+        <input class="cat-option" type="radio" name="category" id="cat_{{ cat }}" value="{{ cat }}"
+               {{ 'checked' if (expense and expense.category == cat) or (not expense and cat == 'Other') else '' }}>
+        <label class="cat-label" for="cat_{{ cat }}">
+          <span class="icon">{{ icon }}</span>{{ cat }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Note (optional)</label>
+      <textarea name="note" placeholder="Add any additional details…">{{ expense.note if expense else '' }}</textarea>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary btn-submit">
+        {{ '✓ Save Changes' if editing else '＋ Add Expense' }}
+      </button>
+      <a href="/expenses" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+
+<script>
+  // set today's date as default for new expenses
+  const dateInput = document.querySelector('input[name="date"]');
+  if (!dateInput.value) {
+    dateInput.value = new Date().toISOString().split('T')[0];
+  }
+</script>
+{% endblock %}
